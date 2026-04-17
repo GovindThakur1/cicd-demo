@@ -25,6 +25,9 @@ jobs:
       - name: Build jar
         run: ./mvnw clean package -DskipTests
 
+      - name: Set Docker version
+        run: echo "VERSION=v1-${GITHUB_RUN_NUMBER}-$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+
       - name: Login to DockerHub
         uses: docker/login-action@v4
         with:
@@ -32,10 +35,11 @@ jobs:
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
       - name: Build docker image
-        run: docker build . --file Dockerfile --tag ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:v1
+        run: docker build . --file Dockerfile --tag ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:${{ env.VERSION }}
 
       - name: Push docker image to docker
-        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:v1
+        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:${{ env.VERSION }}
+
 
       - name: SSH and deploy to EC2
         uses: appleboy/ssh-action@v1.0.3
@@ -47,11 +51,11 @@ jobs:
             docker stop app || true
             docker rm app || true
             
-            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:v1
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:${{ env.VERSION }}
 
             docker run -d -p 8080:8080 \
               --name app \
-              ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:v1
+              ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:${{ env.VERSION }}
 
       - name: Notify Google Chat (Success)
         if: success()
@@ -59,5 +63,14 @@ jobs:
           curl -X POST "${{ secrets.GOOGLE_CHAT_WEBHOOK }}" \
           -H "Content-Type: application/json" \
           -d '{
-            "text": "🚀 Deployment Successful!\n\nRepo: spring-cicd-demo\nBranch: main\nStatus: SUCCESS ✅\nDocker image deployed to EC2."
+          "text": "🚀 Deployment Successful!\n\nProject: spring-cicd-demo\nBranch: main\nVersion: ${{ env.VERSION }}\nStatus: SUCCESS ✅"
+          }'
+
+      - name: Notify Google Chat (Failure)
+        if: failure()
+        run: |
+          curl -X POST "${{ secrets.GOOGLE_CHAT_WEBHOOK }}" \
+          -H "Content-Type: application/json" \
+          -d '{
+            "text": "❌ Deployment Failed!\n\nProject: spring-cicd-demo\nBranch: main\nVersion: ${{ env.VERSION }}\nCheck GitHub Actions logs."
           }'
