@@ -53,3 +53,11 @@ jobs:
               --name app \
               ${{ secrets.DOCKERHUB_USERNAME }}/spring-cicd-demo:v1
 
+      - name: Notify Google Chat (Success)
+        if: success()
+        run: |
+          curl -X POST "${{ secrets.GOOGLE_CHAT_WEBHOOK }}" \
+          -H "Content-Type: application/json" \
+          -d '{
+            "text": "🚀 Deployment Successful!\n\nRepo: spring-cicd-demo\nBranch: main\nStatus: SUCCESS ✅\nDocker image deployed to EC2."
+          }'
