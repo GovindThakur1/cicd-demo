@@ -8,6 +8,6 @@ public class HelloController {
 
     @GetMapping("/hello")
     public String hello() {
-        return "Hello World! This is my greeting from Spring Boot CICD Pipeline";
+        return "Hello World! This is my greeting from Spring Boot CICD Pipeline again";
     }
 }
